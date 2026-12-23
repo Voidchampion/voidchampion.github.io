@@ -1,0 +1,141 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Block Grind: Foraging and Mining</title>
+<style>
+body{margin:0;overflow:hidden;background:#111522;color:#eee;font:14px ui-monospace,Consolas,monospace;user-select:none}
+canvas{display:block;cursor:crosshair}
+.p{position:fixed;background:#100818ee;border:2px solid #4b168c;border-radius:4px;padding:8px}
+button{background:#2b2140;color:#fff;border:1px solid #7755aa;padding:5px 8px;margin:2px;font:inherit;cursor:pointer}
+button:disabled{opacity:.4}
+#top{left:8px;top:8px}#nav{right:8px;top:8px}
+#bar{left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px}
+.s{width:76px;height:46px;border:2px solid #555;font-size:11px;text-align:center;overflow:hidden}.on{border-color:#fff}
+#act{position:fixed;bottom:80px;width:100%;text-align:center;color:#5ff;pointer-events:none;text-shadow:1px 1px #000}
+#chat{position:fixed;left:8px;bottom:90px;width:330px;max-width:80vw;pointer-events:none}
+#chat div{background:#0008;padding:1px 5px;transition:opacity 1s;white-space:pre-wrap}
+#tip{display:none;z-index:9;pointer-events:none;max-width:250px}
+#modal{display:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,92vw);max-height:75vh;overflow:auto;z-index:5}
+#npc{display:none;left:50%;top:60px;transform:translateX(-50%);max-width:90vw}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #333;padding:3px 0}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="p" id="top"></div>
+<div class="p" id="nav"><button onclick="go('park')">The Park</button><button onclick="go('mine')">Dwarven Mines</button><button onclick="menu('Inventory')">Menu (E)</button></div>
+<div id="chat"></div><div id="act"></div><div class="p" id="bar"></div>
+<div class="p" id="npc"></div><div class="p" id="modal"></div><div class="p" id="tip"></div>
+<script>
+const $=id=>document.getElementById(id),R=Math.random,T=40,W=30,H=20,KEY='blockgrind1';
+// name: [zone,color,hardness,breaking power,xp,price]
+const B={Oak:['park','#a87c46',2,0,6,3],Birch:['park','#ded8c4',2,0,7,4],Spruce:['park','#6b4a2b',2.5,0,8,5],'Dark Oak':['park','#453019',3,0,10,7],Acacia:['park','#b85c34',3,0,11,8],Jungle:['park','#9a6b42',3.5,0,13,9],
+Coal:['mine','#333',3,1,6,3],Iron:['mine','#d8a583',4,2,9,6],Gold:['mine','#f5cf35',5,3,12,9],Lapis:['mine','#2b54c9',5,2,14,8],Redstone:['mine','#d51f1f',6,3,16,10],Emerald:['mine','#23c95a',8,4,22,18],Diamond:['mine','#4ee6dc',9,4,26,22],Mithril:['mine','#76a9b8',12,4,45,40],Titanium:['mine','#eeeef4',18,5,120,150]};
+// name: [kind,rarity,speed,fortune,breaking power,coins,{materials},aoe]
+const G={'Rookie Axe':['axe',0,100,0,0,0,{}],'Sweet Axe':['axe',1,200,20,0,500,{Oak:100}],'Jungle Axe':['axe',2,300,40,0,3000,{'Enchanted Oak':2},3],Treecapitator:['axe',3,500,80,0,15000,{'Enchanted Jungle':3},12],
+'Rookie Pickaxe':['pick',0,100,0,2,0,{}],'Promising Pickaxe':['pick',1,180,20,4,750,{Coal:80,Iron:40}],'Titanium Pickaxe':['pick',3,400,60,5,12000,{'Enchanted Mithril':2,'Enchanted Diamond':1}],'Mithril Drill':['pick',4,800,120,7,40000,{'Enchanted Titanium':1,'Enchanted Mithril':4}]};
+const RAR=[['COMMON','#fff'],['UNCOMMON','#5f5'],['RARE','#55f'],['EPIC','#a0a'],['LEGENDARY','#fa0']],ROM=['0','I','II','III','IV','V'],TIER=[25,100,300,800,2000];
+const fresh=()=>({coins:0,xp:{park:0,mine:0},inv:{},col:{},gear:['Rookie Axe','Rookie Pickaxe'],axe:'Rookie Axe',pick:'Rookie Pickaxe',ench:{},mute:false,zone:'park'});
+let S=fresh();try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};setInterval(save,10000);addEventListener('beforeunload',save);
+let worlds={},P={x:15*T,y:10*T},keys={},mouse={x:0,y:0,down:false},slot=0,target=null,prog=0,parts=[],pops=[],drops=[],market=1,actT;
+setInterval(()=>market=.8+R()*.5,20000);
+function gen(z){const m={},put=(x,y,t)=>m[x+','+y]={x,y,t,h:z=='park'?4:1,back:0};
+ Object.keys(B).filter(k=>B[k][0]==z&&k!='Titanium').forEach((t,i)=>{const cx=z=='park'?2+(i%3)*10:1+(i%4)*7.4|0,cy=z=='park'?1+(i/3|0)*13:1+(i/4|0)*13;
+  for(let a=0;a<(z=='park'?4:5);a++)for(let b=0;b<(z=='park'?3:4);b++){const s=z=='park'?2:1;if(z=='park'||R()<.75)put(cx+a*s,cy+b*s,t)}});return m}
+worlds={park:gen('park'),mine:gen('mine')};
+let ac;function snd(f,d=.1,type='square'){if(S.mute)return;ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+const CC={0:'#000',1:'#00a',2:'#0a0',3:'#0aa',4:'#a00',5:'#a0a',6:'#fa0',7:'#aaa',8:'#555',9:'#55f',a:'#5f5',b:'#5ff',c:'#f55',d:'#f5f',e:'#ff5',f:'#fff'};
+function fmt(s){let c='#fff',b=0;return s.split(/(§.)/).map(p=>{if(p[0]=='§'){const k=p[1];if(k=='l')b=1;else{c=CC[k]||'#fff';b=0}return''}return p&&`<span style="color:${c};font-weight:${b?700:400}">${p}</span>`}).join('')}
+function chat(s){const d=document.createElement('div');d.innerHTML=fmt(s);$('chat').append(d);setTimeout(()=>d.style.opacity=0,8000);setTimeout(()=>d.remove(),9000);while($('chat').children.length>10)$('chat').firstChild.remove()}
+const need=l=>Math.round(60*Math.pow(l,1.6));
+function level(z){let x=S.xp[z],l=1;while(l<25&&x>=need(l)){x-=need(l);l++}return[l,x,l<25?need(l):x]}
+const tier=n=>TIER.filter(t=>(S.col[n]||0)>=t).length;
+function stats(){const z=S.zone,g=G[z=='park'?S.axe:S.pick],l=level(z)[0];let ct=0,hi=0;for(const k in B)if(B[k][0]==z){ct+=tier(k);if(tier(k)>=4)hi++}
+ const e=S.ench[z=='park'?S.axe:S.pick]||{};const str=(level('park')[0]-1)*2,def=(level('mine')[0]-1)*2;
+ return{g,e,str,def,speed:g[2]+(e.Efficiency||0)*40+(z=='park'?str:0)+hi*10,fort:g[3]+(l-1)*4+ct*2+(e.Fortune||0)*10,bp:g[4]}}
+const add=(n,q)=>S.inv[n]=(S.inv[n]||0)+q;
+function pickup(n,q){add(n,q);pops.push({x:P.x,y:P.y-30,s:`+${q} ${n}`,l:1})}
+function burst(x,y,c){for(let i=0;i<10&&parts.length<150;i++)parts.push({x,y,vx:R()*120-60,vy:R()*-120,c,l:.6})}
+function broke(o,chain){const [z,col,,,xp]=B[o.t],s=stats(),q=1+(s.fort/100|0)+(R()*100<s.fort%100?1:0),before=level(z)[0],bt=tier(o.t),x=o.x*T+20,y=o.y*T+20;
+ o.h--;if(o.h<=0)o.back=performance.now()+(z=='park'?9000:7000);
+ burst(x,y,col);snd(z=='park'?130+R()*30:600+R()*200,.08,z=='park'?'triangle':'square');
+ if(s.e.Telekinesis)pickup(o.t,q);else drops.push({x,y,n:o.t,q,c:col});
+ S.col[o.t]=(S.col[o.t]||0)+1;S.xp[z]+=xp;
+ const [l,cur,nx]=level(z),sk=z=='park'?'Foraging':'Mining';
+ $('act').textContent=`+${xp} ${sk} (${cur}/${nx})`;clearTimeout(actT);actT=setTimeout(()=>$('act').textContent='',2000);
+ if(l>before){const coins=l*100;S.coins+=coins;snd(880,.6,'sine');chat('§3§l▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬');chat(`§b§lSKILL LEVEL UP §r§3${sk} ${before}➜${l}`);chat(`§a  Rewards: +4% ${sk} Fortune, +2 ${z=='park'?'Strength':'Defense'}, §6+${coins} Coins`)}
+ if(tier(o.t)>bt){snd(660,.4,'sine');chat(`§6§lCOLLECTION UNLOCKED §r§e${o.t} ${ROM[tier(o.t)]}`);chat(`§a  +2 ${sk} Fortune${tier(o.t)==2?', Enchanted '+o.t+' recipe':tier(o.t)==4?', +10 Mining/Chopping Speed':''}`)}
+ if(o.t=='Mithril'&&R()<.08){const m=worlds.mine,free=[[1,0],[-1,0],[0,1],[0,-1]].map(d=>[o.x+d[0],o.y+d[1]]).find(([a,b])=>!m[a+','+b]&&a>=0&&b>=0&&a<W&&b<H);
+  if(free){m[free]={x:free[0],y:free[1],t:'Titanium',h:1,back:0,once:1};snd(1320,.8,'sine');chat('§6§lRARE DROP! §r§bTitanium §7appeared next to you!')}}
+ if(o.once&&o.h<=0)delete worlds.mine[o.x+','+o.y];
+ if(!chain&&s.g[7]&&z=='park'){let n=s.g[7]-1;Object.values(worlds.park).filter(a=>a.t==o.t&&Math.hypot(a.x-o.x,a.y-o.y)<5).forEach(a=>{while(n>0&&a.h>0){broke(a,1);n--}})}
+ if(!chain)hud()}
+function hud(){const z=S.zone,s=stats(),bar=k=>{const[l,c,n]=level(k);return`${k=='park'?'Foraging':'Mining'} ${l} <progress value="${c}" max="${n}"></progress>`};
+ $('top').innerHTML=fmt(`§6Coins: ${Math.floor(S.coins).toLocaleString()}\n§a${z=='park'?'The Park':'Dwarven Mines'}`).replace('\n','<br>')+`<br>${bar('park')}<br>${bar('mine')}<br>Speed ${s.speed} Fortune ${s.fort}<br>Str ${s.str} Def ${s.def}`;
+ $('bar').innerHTML=[S.axe,S.pick,'Fist','Menu'].map((n,i)=>`<div class="s ${i==slot?'on':''}" data-g="${G[n]?n:''}" onclick="sel(${i})">${i+1}<br><span style="color:${G[n]?RAR[G[n][1]][1]:'#fff'}">${n}</span></div>`).join('')}
+function sel(i){if(i==3)return menu('Inventory');slot=i;prog=0;hud()}
+function go(z){S.zone=z;P={x:15*T,y:10*T};drops=[];target=null;$('npc').style.display='none';hud();chat(`§7Warping to §a${z=='park'?'The Park':'Dwarven Mines'}§7...`)}
+const NPC=[{x:13,y:9,n:z=>z=='park'?'Lumber Jack':'Lazy Miner',c:'#e8a33d',say:z=>z=='park'?'Those trees will not chop themselves. I asked.':'I would help you mine, but I am on break. Since Tuesday.',tab:'Collections'},
+{x:15,y:8,n:()=>'Bazaar',c:'#4bd18a',say:()=>'Buy low, sell high. You bring the logs, I bring the coins.',tab:'Bazaar'},
+{x:17,y:9,n:()=>'Blacksmith',c:'#999',say:()=>'Bring me materials and I will make that tool less embarrassing.',tab:'Forge'}];
+function talk(n){const name=n.n(S.zone);chat(`§e[NPC] ${name}§f: ${n.say(S.zone)}`);$('npc').innerHTML=`[NPC] ${name}<br><button onclick="menu('${n.tab}')">Show me</button><button onclick="$('npc').style.display='none'">Maybe later</button>`;$('npc').style.display='block'}
+let tab;
+const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`,btn=(t,f,ok=true)=>`<button ${ok?'':'disabled'} onclick="${f}">${t}</button>`;
+const has=m=>Object.entries(m).every(([k,v])=>(S.inv[k]||0)>=v),price=n=>n.startsWith('Enchanted ')?B[n.slice(10)][5]*160:B[n][5];
+function menu(t){tab=t;keys={};mouse.down=false;$('npc').style.display='none';let h=['Inventory','Forge','Bazaar','Skills','Collections','Settings'].map(x=>btn(x,`menu('${x}')`)).join('')+btn('Close',"shut()")+'<hr>';
+ const inv=Object.entries(S.inv).filter(e=>e[1]>0);
+ if(t=='Inventory')h+=S.gear.map(n=>row(`<span data-g="${n}" style="color:${RAR[G[n][1]][1]}">${n}</span>`,btn(S.axe==n||S.pick==n?'Equipped':'Equip',`equip('${n}')`,S.axe!=n&&S.pick!=n))).join('')+(inv.map(([n,q])=>row(`<span data-m="${n}">${n}</span>`,q)).join('')||'<p>No materials yet. Hold left-click on a tree or ore.</p>');
+ if(t=='Bazaar')h+=`Price multiplier x${market.toFixed(2)}`+(inv.map(([n,q])=>row(`${q}x ${n}`,btn(`Sell for ${Math.round(price(n)*q*market)}`,`sell('${n}')`))).join('')||'<p>Nothing to sell yet.</p>');
+ if(t=='Forge'){h+='<b>Tools</b>'+Object.entries(G).filter(([n,g])=>!S.gear.includes(n)).map(([n,g])=>row(`<span data-g="${n}" style="color:${RAR[g[1]][1]}">${n}</span><br><small>${g[5]} coins, ${Object.entries(g[6]).map(e=>e[1]+' '+e[0]).join(', ')}</small>`,btn('Craft',`craft('${n}')`,S.coins>=g[5]&&has(g[6])))).join('');
+  h+='<br><b>Enchanted materials</b> (needs Collection II)'+Object.keys(B).filter(n=>tier(n)>=2).map(n=>row(`160 ${n} → 1 Enchanted ${n}`,btn('Craft',`pack('${n}')`,S.inv[n]>=160))).join('');
+  h+='<br><b>Anvil</b> (held tool)'+[['Efficiency',5,300],['Fortune',3,800],['Telekinesis',1,500]].map(([n,max,c])=>{const k=held(),v=k?(S.ench[k]||{})[n]||0:0,cost=c*(v+1);return row(`§ ${n} ${ROM[Math.min(v+1,max)]} on ${k||'(hold an axe or pickaxe)'}`.slice(2),btn(v>=max?'Maxed':cost+' coins',`enchant('${n}',${cost})`,k&&v<max&&S.coins>=cost))}).join('')}
+ if(t=='Skills')h+=['park','mine'].map(z=>{const[l,c,n]=level(z);return row(z=='park'?'Foraging':'Mining',`Level ${l} (${c}/${n})`)}).join('');
+ if(t=='Collections')h+=Object.keys(B).map(n=>row(`${n} ${tier(n)?ROM[tier(n)]:''}`,`${S.col[n]||0} / ${TIER[tier(n)]||'max'}`)).join('');
+ if(t=='Settings')h+=btn('Save now',"save();chat('§aGame saved.')")+btn(S.mute?'Unmute':'Mute',"S.mute=!S.mute;menu('Settings')")+btn('Reset progress',"menu('Reset')");
+ if(t=='Reset')h+='<p>Erase all progress? This cannot be undone.</p>'+btn('Erase progress',"S=fresh();save();go('park');shut()");
+ $('modal').innerHTML=h;$('modal').style.display='block'}
+const shut=()=>{$('modal').style.display='none';$('tip').style.display='none';hud()},held=()=>slot==0?S.axe:slot==1?S.pick:null;
+function equip(n){S[G[n][0]]=n;menu('Inventory');hud()}
+function sell(n){const q=S.inv[n],v=Math.round(price(n)*q*market);S.coins+=v;delete S.inv[n];chat(`§6[Bazaar] §7Sold §a${q}x §f${n} §7for §6${v.toLocaleString()} coins§7!`);menu('Bazaar');hud()}
+function craft(n){const g=G[n];if(S.coins<g[5]||!has(g[6]))return;S.coins-=g[5];for(const k in g[6])S.inv[k]-=g[6][k];S.gear.push(n);S[g[0]]=n;chat(`§aYou crafted §f${n}§a!`);menu('Forge');hud()}
+function pack(n){if(S.inv[n]<160)return;S.inv[n]-=160;add('Enchanted '+n,1);menu('Forge')}
+function enchant(n,c){const k=held();S.coins-=c;(S.ench[k]=S.ench[k]||{})[n]=((S.ench[k]||{})[n]||0)+1;chat(`§aApplied §9${n} §ato ${k}!`);menu('Forge');hud()}
+addEventListener('mouseover',e=>{const el=e.target.closest('[data-g],[data-m]'),t=$('tip');let s='';if(el){const n=el.dataset.g,m=el.dataset.m;
+ if(n){const g=G[n],en=Object.entries(S.ench[n]||{}).map(([k,v])=>`§9${k} ${ROM[v]}`).join('\n');s=`<b style="color:${RAR[g[1]][1]}">${n}</b><br>`+(g[0]=='pick'?`Breaking Power ${g[4]}<br>`:'')+`${g[0]=='pick'?'Mining':'Chopping'} Speed: +${g[2]}<br>Fortune: +${g[3]}<br>${fmt(en).replace(/\n/g,'<br>')}<br><i>${g[7]?'One swing, many logs.':'Smells faintly of hard work.'}</i><br><b style="color:${RAR[g[1]][1]}">${RAR[g[1]][0]} ${g[0]=='axe'?'AXE':g[0]=='pick'?'PICKAXE':''}</b>`}
+ else if(m){const en=m.startsWith('Enchanted');s=`<b style="color:${en?'#5f5':'#fff'}">${m}</b><br><i>Worth about ${price(m)} coins each.</i><br><b>${en?'UNCOMMON':'COMMON'}</b>`}}
+ t.innerHTML=s;t.style.display=s?'block':'none'});
+addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;const t=$('tip');t.style.left=Math.min(e.clientX+14,innerWidth-270)+'px';t.style.top=Math.max(4,Math.min(e.clientY+14,innerHeight-t.offsetHeight-8))+'px'});
+const C=$('c'),X=C.getContext('2d'),size=()=>{C.width=innerWidth;C.height=innerHeight};addEventListener('resize',size);size();
+C.onmousedown=e=>{if(e.button)return;const c=cam(),wx=e.clientX+c.x,wy=e.clientY+c.y,n=NPC.find(n=>Math.hypot(n.x*T+20-wx,n.y*T+20-wy)<26);if(n)talk(n);else mouse.down=true};
+addEventListener('mouseup',()=>mouse.down=false);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k>='1'&&k<='4')sel(+k-1);else if(k=='e')$('modal').style.display=='block'?shut():menu('Inventory');else if(k=='escape')shut();else if(k=='t')$('chat').hidden=!$('chat').hidden;else keys[k]=1});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);addEventListener('blur',()=>{keys={};mouse.down=false});
+const cam=()=>({x:P.x-C.width/2,y:P.y-C.height/2});
+function cube(x,y,col,h){const up=h*9;X.fillStyle=col;X.fillRect(x+1,y+1-up,38,38+up);X.fillStyle='#0005';X.fillRect(x+1,y+27,38,12);X.fillStyle='#fff3';X.fillRect(x+1,y+1-up,38,5);X.fillStyle='#0004';for(let i=1;i<h;i++)X.fillRect(x+1,y+27-i*9,38,2)}
+function text(s,x,y,c='#fff'){X.textAlign='center';X.font='bold 13px monospace';X.fillStyle='#000';X.fillText(s,x+1,y+1);X.fillStyle=c;X.fillText(s,x,y)}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;const m=worlds[S.zone],open=$('modal').style.display=='block';
+ if(!open){let dx=(keys.d|0)-(keys.a|0),dy=(keys.s|0)-(keys.w|0),l=Math.hypot(dx,dy)||1;
+  const free=(x,y)=>[[-11,-11],[11,-11],[-11,11],[11,11]].every(([a,b])=>{const o=m[((x+a)/T|0)+','+((y+b)/T|0)];return!o||o.h<=0});
+  const nx=Math.max(12,Math.min(W*T-12,P.x+dx/l*190*dt)),ny=Math.max(12,Math.min(H*T-12,P.y+dy/l*190*dt));
+  if(free(nx,P.y)||!free(P.x,P.y))P.x=nx;if(free(P.x,ny)||!free(P.x,P.y))P.y=ny}
+ for(const o of Object.values(m))if(o.h<=0&&now>o.back&&Math.hypot(o.x*T+20-P.x,o.y*T+20-P.y)>36){o.h=S.zone=='park'?4:1;burst(o.x*T+20,o.y*T+20,'#8f8')}
+ const c=cam();X.fillStyle=S.zone=='park'?'#3f7d3a':'#4a4a52';X.fillRect(0,0,C.width,C.height);X.save();X.translate(-c.x|0,-c.y|0);
+ X.fillStyle='#0001';for(let x=0;x<W;x++)for(let y=0;y<H;y++)if((x+y)%2)X.fillRect(x*T,y*T,T,T);X.strokeStyle='#222';X.lineWidth=4;X.strokeRect(0,0,W*T,H*T);
+ const tx=(mouse.x+c.x)/T|0,ty=(mouse.y+c.y)/T|0;let o=m[tx+','+ty];if(!o||o.h<=0||Math.hypot(tx*T+20-P.x,ty*T+20-P.y)>130)o=null;
+ if(o!==target){target=o;prog=0}
+ const ents=Object.values(m).filter(a=>a.h>0).map(a=>({y:a.y*T,d(){const[z,col]=B[a.t];cube(a.x*T,a.y*T,z=='mine'?'#777':col,z=='park'?a.h:0);
+  if(z=='mine'){X.fillStyle=col;[[8,8],[24,13],[12,24],[28,27]].forEach(p=>X.fillRect(a.x*T+p[0],a.y*T+p[1],8,7))}
+  else{X.fillStyle=a.t=='Spruce'?'#1f4d35':a.t=='Acacia'?'#8a9a2a':'#2e8b35';X.fillRect(a.x*T-4,a.y*T-a.h*9-12,48,20)}}}));
+ NPC.forEach(n=>ents.push({y:n.y*T,d(){cube(n.x*T,n.y*T,n.c,1);text(n.n(S.zone),n.x*T+20,n.y*T-16,'#ff5')}}));
+ ents.push({y:P.y-20,d(){cube(P.x-20,P.y-20,'#3b82f6',0);X.fillStyle='#f1c27d';X.fillRect(P.x-11,P.y-30,22,20);text('Void',P.x,P.y-36)}});
+ ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
+ if(target){const[z,,hard,bp]=B[target.t],s=stats(),right=slot==(z=='park'?0:1),ok=z=='park'||(right&&s.bp>=bp),cx=target.x*T+20,cy=target.y*T+20;
+  X.strokeStyle=ok?'#fff':'#f55';X.lineWidth=2;X.strokeRect(cx-20,cy-20,40,40);
+  if(mouse.down&&!open&&ok){prog+=dt/(hard*30/(right?s.speed:12));
+   X.strokeStyle='#000a';X.beginPath();for(let i=0;i<prog*8;i++){X.moveTo(cx,cy);X.lineTo(cx+Math.cos(i*2.4)*18,cy+Math.sin(i*2.4)*18)}X.stroke();
+   X.strokeStyle='#5f5';X.lineWidth=5;X.beginPath();X.arc(cx,cy,26,-1.57,-1.57+Math.min(1,prog)*6.28);X.stroke();
+   if(prog>=1){prog=0;broke(target)}}else prog=0;
+  text(`${target.t}${z=='mine'?' (Breaking Power '+bp+')':''}`,cx,cy+38,ok?'#fff':'#f55')}
+ drops=drops.filter(d=>{X.fillStyle=d.c;X.fillRect(d.x-6,d.y-6,12,12);if(Math.hypot(d.x-P.x,d.y-P.y)<45){pickup(d.n,d.q);return false}return true});
+ parts=parts.filter(p=>(p.l-=dt)>0);parts.forEach(p=>{p.vy+=300*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;X.fillStyle=p.c;X.fillRect(p.x,p.y,5,5)});
+ pops=pops.filter(p=>(p.l-=dt)>0);pops.forEach(p=>{p.y-=35*dt;text(p.s,p.x,p.y,'#5f5')});
+ X.restore();requestAnimationFrame(loop)}
+hud();chat('§aWelcome! §7Hold left-click to break blocks. §eE §7opens the menu, §eT §7hides chat.');requestAnimationFrame(loop);
+</script></body></html>
