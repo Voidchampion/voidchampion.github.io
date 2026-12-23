@@ -18,7 +18,7 @@ button:disabled{opacity:.4}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="p" id="top"></div>
-<div class="p" id="nav"><button onclick="go('park')">Driftwood Isles</button><button onclick="go('mine')">Dwarven Mines</button><button onclick="menu('Inventory')">Menu (E)</button></div>
+<div class="p" id="nav"><button onclick="go('park')">Sapwind Chain</button><button onclick="go('mine')">Dwarven Mines</button><button onclick="menu('Inventory')">Menu (E)</button></div>
 <div id="chat"></div><div id="act"></div><div class="p" id="bar"></div>
 <div class="p" id="npc"></div><div class="p" id="modal"></div><div class="p" id="tip"></div>
 <script>addEventListener('error',e=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:auto 0 0 0;z-index:99;background:#700;color:#fff;padding:12px;font:14px monospace';d.textContent='Game error: '+e.message+' (line '+e.lineno+')';document.body.append(d)})</script>
@@ -57,32 +57,32 @@ const TEX=(()=>{
 <script>
 const $=id=>document.getElementById(id),R=Math.random,T=40,W=30,H=20,KEY='blockgrind1';
 // name: [zone,color,hardness,breaking power,xp,price]
-const B={Oak:['park','#a87c46',2,0,6,3],Birch:['park','#ded8c4',2,0,7,4],Spruce:['park','#6b4a2b',2.5,0,8,5],'Dark Oak':['park','#453019',3,0,10,7],Acacia:['park','#b85c34',3,0,11,8],Jungle:['park','#9a6b42',3.5,0,13,9],
+const B={Birch:['park','#ded8c4',2,0,7,4],Spruce:['park','#6b4a2b',2.5,0,8,5],'Dark Oak':['park','#453019',3,0,10,7],Acacia:['park','#b85c34',3,0,11,8],Jungle:['park','#9a6b42',3.5,0,13,9],
 Coal:['mine','#333',3,1,6,3],Iron:['mine','#d8a583',4,2,9,6],Gold:['mine','#f5cf35',5,3,12,9],Lapis:['mine','#2b54c9',5,2,14,8],Redstone:['mine','#d51f1f',6,3,16,10],Emerald:['mine','#23c95a',8,4,22,18],Diamond:['mine','#4ee6dc',9,4,26,22],Mithril:['mine','#76a9b8',12,4,45,40],Titanium:['mine','#eeeef4',18,5,120,150]};
 // name: [kind,rarity,speed,fortune,breaking power,coins,{materials},aoe]
-const G={'Rookie Axe':['axe',0,100,0,0,0,{}],'Sweet Axe':['axe',1,200,20,0,500,{Oak:100}],'Jungle Axe':['axe',2,300,40,0,3000,{'Enchanted Oak':2},3],Treecapitator:['axe',3,500,80,0,15000,{'Enchanted Jungle':3},12],
+const G={'Rookie Axe':['axe',0,100,0,0,0,{}],'Sweet Axe':['axe',1,200,20,0,500,{Birch:100}],'Jungle Axe':['axe',2,300,40,0,3000,{'Enchanted Birch':2},3],Treecapitator:['axe',3,500,80,0,15000,{'Enchanted Jungle':3},12],
 'Rookie Pickaxe':['pick',0,100,0,2,0,{}],'Promising Pickaxe':['pick',1,180,20,4,750,{Coal:80,Iron:40}],'Titanium Pickaxe':['pick',3,400,60,5,12000,{'Enchanted Mithril':2,'Enchanted Diamond':1}],'Mithril Drill':['pick',4,800,120,7,40000,{'Enchanted Titanium':1,'Enchanted Mithril':4}]};
 const RAR=[['COMMON','#fff'],['UNCOMMON','#5f5'],['RARE','#55f'],['EPIC','#a0a'],['LEGENDARY','#fa0']],ROM=['0','I','II','III','IV','V'],TIER=[25,100,300,800,2000];
 const fresh=()=>({coins:0,xp:{park:0,mine:0},inv:{},col:{},gear:['Rookie Axe','Rookie Pickaxe'],axe:'Rookie Axe',pick:'Rookie Pickaxe',ench:{},mute:false,zone:'park'});
 let S=fresh();try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+for(const o of [S.inv,S.col])for(const p of ['','Enchanted '])if(o[p+'Oak']){o[p+'Birch']=(o[p+'Birch']||0)+o[p+'Oak'];delete o[p+'Oak']}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};setInterval(save,10000);addEventListener('beforeunload',save);
 let worlds={},P={x:15.5*T,y:12.5*T},keys={},mouse={x:0,y:0,down:false},slot=0,target=null,prog=0,parts=[],pops=[],drops=[],market=1,actT;
 setInterval(()=>market=.8+R()*.5,20000);
 function gen(z){const m={},put=(x,y,t)=>m[x+','+y]={x,y,t,h:z=='park'?4:1,back:0};
  Object.keys(B).filter(k=>B[k][0]==z&&k!='Titanium').forEach((t,i)=>{const cx=z=='park'?2+(i%3)*10:1+(i%4)*7.4|0,cy=z=='park'?1+(i/3|0)*13:1+(i/4|0)*13;
   for(let a=0;a<(z=='park'?4:5);a++)for(let b=0;b<(z=='park'?3:4);b++){const s=z=='park'?2:1;if(z=='park'||R()<.75)put(cx+a*s,cy+b*s,t)}});return m}
-// island layout from JSON: 1 tile = 8 units, heights unchanged
-const ISLES={lantern_hub:[0,0,0],oak:[-240,2,0,'Oak'],birch:[-240,8,-240,'Birch'],spruce:[0,16,-240,'Spruce'],lookout:[240,22,-240],acacia:[240,4,0,'Acacia'],jungle:[240,-4,240,'Jungle'],dark_oak:[-240,-10,240,'Dark Oak']};
-const LINKS=[['lantern_hub','oak','flat'],['lantern_hub','birch','climb'],['lantern_hub','spruce','high_climb'],['spruce','lookout','climb'],['lantern_hub','acacia','gentle_climb'],['lantern_hub','jungle','glide'],['lantern_hub','dark_oak','controlled_drop'],['jungle','dark_oak','glide'],['oak','birch','climb'],['oak','dark_oak','controlled_drop']];
-const ARC={flat:[3,1.6],climb:[6,2],high_climb:[9,2.4],gentle_climb:[4,1.8],glide:[4,3],controlled_drop:[1.5,2.2]},PW=90,mid=id=>[ISLES[id][0]/8+45,ISLES[id][2]/8+45];
-const LAND=new Map(),PADS=[];let fly=null;
-for(const id in ISLES){const [cx,cy]=mid(id);for(let x=cx-10;x<cx+10;x++)for(let y=cy-10;y<cy+10;y++)LAND.set(x+','+y,{h:ISLES[id][1]})}
-function edge(a,b,inset){const [ax,ay]=mid(a),[bx,by]=mid(b),dx=bx-ax,dy=by-ay,k=(10-inset)/Math.max(Math.abs(dx),Math.abs(dy));return{x:ax+dx*k,y:ay+dy*k,h:ISLES[a][1]}}
-for(const [a,b,arc] of LINKS)for(const [f,t] of [[a,b],[b,a]])PADS.push({...edge(f,t,1.5),land:edge(t,f,3.5),arc,name:t.replace('_',' ')});
+// Sapwind Chain: [x, y in tiles, height, lobes, ground, cliff, canopy]
+const ISLES={Birch:[12,42,0,4,'#b9a3d0','#6f5a8c','#a9c8e0'],Spruce:[42,42,10,5,'#5d4a3a','#4f6b5c','#1f5f66'],'Dark Oak':[42,12,2,8,'#557a3a','#2b2b33','#5b2a5e'],Acacia:[72,12,8,7,'#efe4c8','#d97b6c','#9bb08a'],Jungle:[72,42,-2,6,'#a84f35','#c08a3e','#3fa35a']};
+const IDS=Object.keys(ISLES),PW=90,LAND=new Map(),PADS=[];let fly=null;
+const hash=(x,y)=>Math.abs(x*73+y*179+x*y*13)%97;
+for(const id of IDS){const [cx,cy,h,k]=ISLES[id];for(let x=cx-11;x<=cx+11;x++)for(let y=cy-11;y<=cy+11;y++){const dx=x+.5-cx,dy=y+.5-cy,a=Math.atan2(dy,dx),e=9*(1+.08*Math.sin(k*a+k)+.04*Math.sin(2*k*a)),q=Math.hypot(dx,dy)/e;if(q<=1)LAND.set(x+','+y,{h,id,q})}}
+function edge(a,b,r){const [ax,ay,h]=ISLES[a],[bx,by]=ISLES[b],d=Math.hypot(bx-ax,by-ay);return{x:ax+(bx-ax)/d*r,y:ay+(by-ay)/d*r,h,dx:(bx-ax)/d,dy:(by-ay)/d}}
+// linear chain: each island links only to the previous and next one
+for(let i=0;i<IDS.length-1;i++)for(const [f,t] of [[IDS[i],IDS[i+1]],[IDS[i+1],IDS[i]]])PADS.push({...edge(f,t,6.5),land:edge(t,f,4),name:t});
 const gh=(x,y)=>S.zone!='park'?0:(LAND.get(Math.floor(x)+','+Math.floor(y))||{}).h;
-function groves(){const m={};for(const id in ISLES){const t=ISLES[id][3];if(!t)continue;const [cx,cy]=mid(id);
- for(let i=0;i<5;i++)for(let j=0;j<5;j++){const x=cx-8+i*4+(j%2),y=cy-8+j*4+(i%3==1?1:0);
-  if(PADS.every(p=>Math.hypot(p.x-x-.5,p.y-y-.5)>3&&Math.hypot(p.land.x-x-.5,p.land.y-y-.5)>2.5))m[x+','+y]={x,y,t,h:4,back:0}}}return m}
+function groves(){const m={};for(const id of IDS){const [cx,cy]=ISLES[id];for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const x=cx+i*3+(j&1),y=cy+j*3+(i==1?1:0),l=LAND.get(x+','+y);
+ if(l&&l.q<.85&&(id!='Birch'||Math.hypot(x-cx,y-cy)>5)&&PADS.every(p=>Math.hypot(p.x-x-.5,p.y-y-.5)>2.5&&Math.hypot(p.land.x-x-.5,p.land.y-y-.5)>2))m[x+','+y]={x,y,t:id,h:4,back:0}}}return m}
 worlds={park:groves(),mine:gen('mine')};
 let ac;function snd(f,d=.1,type='square'){if(S.mute)return;ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
 const CC={0:'#000',1:'#00a',2:'#0a0',3:'#0aa',4:'#a00',5:'#a0a',6:'#fa0',7:'#aaa',8:'#555',9:'#55f',a:'#5f5',b:'#5ff',c:'#f55',d:'#f5f',e:'#ff5',f:'#fff'};
@@ -112,10 +112,10 @@ function broke(o,chain){const [z,col,,,xp]=B[o.t],s=stats(),q=1+(s.fort/100|0)+(
  if(!chain&&s.g[7]&&z=='park'){let n=s.g[7]-1;Object.values(worlds.park).filter(a=>a.t==o.t&&Math.hypot(a.x-o.x,a.y-o.y)<5).forEach(a=>{while(n>0&&a.h>0){broke(a,1);n--}})}
  if(!chain)hud()}
 function hud(){const z=S.zone,s=stats(),bar=k=>{const[l,c,n]=level(k);return`${k=='park'?'Foraging':'Mining'} ${l} <progress value="${c}" max="${n}"></progress>`};
- $('top').innerHTML=fmt(`§6Coins: ${Math.floor(S.coins).toLocaleString()}\n§a${z=='park'?'Driftwood Isles':'Dwarven Mines'}`).replace('\n','<br>')+`<br>${bar('park')}<br>${bar('mine')}<br>Speed ${s.speed} Fortune ${s.fort}<br>Str ${s.str} Def ${s.def}`;
+ $('top').innerHTML=fmt(`§6Coins: ${Math.floor(S.coins).toLocaleString()}\n§a${z=='park'?'Sapwind Chain':'Dwarven Mines'}`).replace('\n','<br>')+`<br>${bar('park')}<br>${bar('mine')}<br>Speed ${s.speed} Fortune ${s.fort}<br>Str ${s.str} Def ${s.def}`;
  $('bar').innerHTML=[S.axe,S.pick,'Fist','Menu'].map((n,i)=>`<div class="s ${i==slot?'on':''}" data-g="${G[n]?n:''}" onclick="sel(${i})">${i+1}<br><span style="color:${G[n]?RAR[G[n][1]][1]:'#fff'}">${n}</span></div>`).join('')}
 function sel(i){if(i==3)return menu('Inventory');slot=i;prog=0;hud()}
-function go(z){S.zone=z;slot=z=='park'?0:1;prog=0;P={x:15.5*T,y:12.5*T};drops=[];target=null;$('npc').style.display='none';hud();chat(`§7Warping to §a${z=='park'?'Driftwood Isles':'Dwarven Mines'}§7...`)}
+function go(z){S.zone=z;slot=z=='park'?0:1;prog=0;P={x:15.5*T,y:12.5*T};drops=[];target=null;$('npc').style.display='none';hud();chat(`§7Warping to §a${z=='park'?'Sapwind Chain':'Dwarven Mines'}§7...`)}
 const NPC=[{x:13,y:9,n:z=>z=='park'?'Lumber Jack':'Lazy Miner',c:'#e8a33d',say:z=>z=='park'?'Those trees will not chop themselves. I asked.':'I would help you mine, but I am on break. Since Tuesday.',tab:'Collections'},
 {x:15,y:8,n:()=>'Bazaar',c:'#4bd18a',say:()=>'Buy low, sell high. You bring the logs, I bring the coins.',tab:'Bazaar'},
 {x:17,y:9,n:()=>'Blacksmith',c:'#999',say:()=>'Bring me materials and I will make that tool less embarrassing.',tab:'Forge'}];
@@ -160,17 +160,24 @@ for(let x=0;x<=W;x++)box(grid,'#333333',x,.005,H/2,.02,.01,H);for(let y=0;y<=H;y
 for(const [x,z,w,d] of [[W/2,-.5,W+2,1],[W/2,H+.5,W+2,1],[-.5,H/2,1,H],[W+.5,H/2,1,H]])for(let i=0;i<w;i++)for(let j=0;j<d;j++)for(let k=0;k<2;k++)box(scene,'brick',x-w/2+i+.5,k+.5,z-d/2+j+.5);
 function block(o){const g=new V.Group(),[z,col]=B[o.t];g.position.set(o.x+.5,B[o.t][0]=='park'?LAND.get(o.x+','+o.y).h:0,o.y+.5);g.userData.o=o;g.userData.parts=[];
  if(z=='park'){for(let i=0;i<4;i++){const l=box(g,'log:'+o.t,0,i+.5,0,.8,1,.8);g.userData.parts.push(l)}
-  g.userData.top=box(g,'leaf:'+o.t,0,4.4,0,1.5,.8,1.5)}
+  g.userData.top=box(g,ISLES[o.t][6],0,4.4,0,1.7,.8,1.7);box(g,ISLES[o.t][6],0,5.1,0,1,.6,1);if(o.t=='Spruce')box(g,'#eef4f8',0,5.5,0,1.05,.2,1.05)}
  else box(g,'ore:'+o.t,0,.5,0);
  return g}
 let group,shown,npcs;
 function build(){if(group)scene.remove(group);group=new V.Group();npcs=new V.Group();shown=S.zone;scene.add(group);group.add(npcs);
  const isle=shown=='park';floor.visible=!isle;scene.children.forEach(c=>{if(c.material===mat('brick'))c.visible=!isle});
- fly=null;NPC.forEach((n,i)=>{n.x=[13,15,17][i]+(isle?30:0);n.y=[9,8,9][i]+(isle?36:0)});
- P=isle?{x:45.5*T,y:48.5*T}:{x:15.5*T,y:12.5*T};eye=0;
+ fly=null;NPC.forEach((n,i)=>{n.x=[13,15,17][i]-(isle?3:0);n.y=[9,8,9][i]+(isle?33:0)});
+ P=isle?{x:12.5*T,y:45.5*T}:{x:15.5*T,y:12.5*T};eye=0;
  if(isle){scene.fog=new V.Fog(scene.background,30,130);
-  for(const id in ISLES){const [x,y]=mid(id),h=ISLES[id][1];box(group,'isle',x,h-.5,y,20,1,20);box(group,'#6b4a2f',x,h-2.5,y,17,3,17);box(group,'#54402c',x,h-5,y,10,2,10)}
-  PADS.forEach(p=>{box(group,'#35e0c8',p.x,p.h+.06,p.y,1.6,.12,1.6);const cv=document.createElement('canvas');cv.width=256;cv.height=48;const c=cv.getContext('2d');c.font='bold 26px monospace';c.textAlign='center';c.fillStyle='#000';c.fillText('to '+p.name,130,34);c.fillStyle='#8ff';c.fillText('to '+p.name,128,32);
+  const tiles=[...LAND].map(([k,l])=>{const [x,y]=k.split(',').map(Number);return{x,y,...l}}),dummy=new V.Object3D();
+  const layer=(list,place)=>{const im=new V.InstancedMesh(unit,new V.MeshLambertMaterial(),list.length);list.forEach((t,i)=>{const [py,sy,c]=place(t);dummy.position.set(t.x+.5,py,t.y+.5);dummy.scale.set(1,sy,1);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);im.setColorAt(i,new V.Color(c).multiplyScalar(.88+hash(t.x,t.y)%5*.05))});group.add(im)};
+  layer(tiles,t=>[t.h-.2,.4,ISLES[t.id][4]]);
+  layer(tiles,t=>{const d=1+Math.floor(7*Math.pow(1-t.q*t.q,.6))+hash(t.x>>1,t.y>>1)%4;return[t.h-.4-d/2,d,ISLES[t.id][5]]});
+  for(const id of IDS){const [x,y,h,,top,cliff]=ISLES[id];[[-10,7],[9,9]].forEach(([a,b])=>{box(group,top,x+a,h-3,y+b,2,.5,2);box(group,cliff,x+a,h-4.5,y+b,1.6,2.5,1.6)})}
+  for(const t of tiles)if(t.id=='Jungle'&&t.q>.93&&hash(t.x,t.y)%3==0)box(group,'#2f7d45',t.x+.5,t.h-2,t.y+1.02,.2,3.5,.08);
+  PADS.forEach(p=>{box(group,'#35e0c8',p.x,p.h+.06,p.y,1.6,.12,1.6);for(const a of [-.8,.8])for(const b of [-.8,.8])box(group,'#f4d35e',p.x+a,p.h+.4,p.y+b,.18,.8,.18);
+   for(const [f,w] of [[.45,0],[.15,.3],[.15,-.3],[-.15,.55],[-.15,-.55]])box(group,'#ffffff',p.x+p.dx*f-p.dy*w,p.h+.15,p.y+p.dy*f+p.dx*w,.22,.08,.22);
+   const cv=document.createElement('canvas');cv.width=256;cv.height=48;const c=cv.getContext('2d');c.font='bold 26px monospace';c.textAlign='center';c.fillStyle='#000';c.fillText('to '+p.name,130,34);c.fillStyle='#8ff';c.fillText('to '+p.name,128,32);
    const tag=new V.Sprite(new V.SpriteMaterial({map:new V.CanvasTexture(cv)}));tag.position.set(p.x,p.h+2.6,p.y);tag.scale.set(2.4,.45,1);group.add(tag)})}
  const park=shown=='park';floor.material=mat(park?'grass':'stone');grid.visible=false;scene.background=new V.Color(park?'#8fc7ff':'#171722');scene.fog=new V.Fog(scene.background,10,32);
  NPC.forEach(n=>{const g=new V.Group();g.position.set(n.x+.5,0,n.y+.5);g.userData.n=n;box(g,n.c,0,.6,0,.6,1.2,.4);box(g,'#f1c27d',0,1.45,0,.5,.5,.5);
@@ -196,7 +203,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;const m=world
   const nx=Math.max(12,Math.min((S.zone=='park'?PW:W)*T-12,P.x+(Math.cos(yaw)*r-Math.sin(yaw)*f)*v)),ny=Math.max(12,Math.min((S.zone=='park'?PW:H)*T-12,P.y+(-Math.sin(yaw)*r-Math.cos(yaw)*f)*v));
   if(free(nx,P.y)||!free(P.x,P.y))P.x=nx;if(free(P.x,ny)||!free(P.x,P.y))P.y=ny}
  if(S.zone=='park'&&!fly&&!open){const p=PADS.find(p=>Math.hypot(p.x*T-P.x,p.y*T-P.y)<30);if(p){fly={p,t:0,x:P.x,y:P.y};snd(500,.5,'sine')}}
- if(fly){const {p}=fly,[peak,dur]=ARC[p.arc];if(!open)fly.t=Math.min(1,fly.t+dt/dur);const k=fly.t;P.x=fly.x+(p.land.x*T-fly.x)*k;P.y=fly.y+(p.land.y*T-fly.y)*k;eye=p.h+(p.land.h-p.h)*k+Math.sin(k*Math.PI)*peak;if(k==1)fly=null}
+ if(fly){const {p}=fly,[peak,dur]=[6,2.4];if(!open)fly.t=Math.min(1,fly.t+dt/dur);const k=fly.t;P.x=fly.x+(p.land.x*T-fly.x)*k;P.y=fly.y+(p.land.y*T-fly.y)*k;eye=p.h+(p.land.h-p.h)*k+Math.sin(k*Math.PI)*peak;if(k==1)fly=null}
  else eye+=((gh(P.x/T,P.y/T)??eye)-eye)*Math.min(1,dt*12);view.position.set(P.x/T,1.6+eye,P.y/T);view.rotation.set(pitch,yaw,0);
  for(const o of Object.values(m)){if(o.h<=0&&now>o.back&&Math.hypot(o.x*T+20-P.x,o.y*T+20-P.y)>36){o.h=S.zone=='park'?4:1;burst(o.x*T+20,o.y*T+20,'#88ff88')}
   if(!o.mesh)o.mesh=block(o);if(o.mesh.parent!=group)group.add(o.mesh);o.mesh.visible=o.h>0;o.mesh.userData.parts.forEach((p,i)=>p.visible=i<o.h)}
